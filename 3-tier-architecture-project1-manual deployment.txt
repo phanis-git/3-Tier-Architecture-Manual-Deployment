@@ -1,0 +1,238 @@
+							3 tier Architecture Manual Deployment
+							-------------------------------------
+
+Frontend Tier - Web server and Load Balancer is comes in Frontend tier
+Backend Tier - Application server
+Database Tier - Database server
+
+One Tier Application:- If Database,Backend,Frontend places in a single server then it is called One Tier Application
+Disadvantages:-cannot handle huge traffic
+		Application will crash
+
+Two Tier Application:- Frontend and Backend places in one server and database is handled in other server.
+
+Three Tier Application:Frontend,Backend,Database are places in three seperate servers.
+
+Web Tier or Frontend Tier:-
+HTML,CSS,Javascript,Angular etc., 
+Load Balancing:- It is responsibe for forwarding the request to which server is available if we search something in browser.
+Web server:- we use nginx webserver and we will place the frontend applications here
+
+Application Tier or Backend Tier:-
+Java, nodejs,phthon etc., these techonologies used to make crud operations by connecting with database
+
+Database Tier:-
+Mysql,Mongodb,Postgress,Redis,ActiveMQ etc.,  used to store data 
+
+
+AMI :- Amazon Machine Image
+Image:- Image is Os + some required packages or softwares
+
+
+						3 Tier Architecture Project-1 Manual Deployment
+						-----------------------------------------------
+For Practise purpose we are using devops-practice AMI
+username:ec2-user
+password:DevOps321
+
+Steps:-
+1. a)First we need to create 3 EC2 servers in aws by using above AMI and 
+    b)without using key-pair. as we are using username and password
+    c)as of now select existing security group or Firewall which allow inbound rules ssh 
+      for ssh port                 number is 22
+    d)Rename those 3 servers as database,backend, frontend.
+2. a) use MobaXterm instead of Gitbash because of we need to deal three servers at a time and mobaxterm supports tabbed ssh.
+	b) open mobaxterm and click session and ssh and copy paste the IPV4 address in remote host and click ok and use username and password for login and rename the tab as we want .
+3.If we are using Gitbash we can use
+	ssh ec2-user@IPV4 address
+and password
+
+
+Actual Steps for deploying 3 Tier application:
+First we need to create database server next application server and next webserver
+Database Tier: Here I am using mysql as database
+1.	Need to create Ec2 server for database and name it as database as of now . As we are calling it is database server we need to install database within the server then only we can call it as database server.
+2.	We need to take root access as we are installing   sudo su -
+Command:-  dnf install mysql-server -y   
+  Used to install mysql server with the ec2 server
+Command:- dnf list installed | grep mysql  
+ Used to check mysql installed or not
+Command:- systemctl status mysqld
+ mysqld.service - MySQL 8.0 database server
+     Loaded: loaded (/usr/lib/systemd/system/mysqld.service; disabled; preset: disabled)
+     Active: inactive (dead)
+Command:- systemctl start mysqld
+ Now check the status – it is active and running
+Command:- systemctl enable mysqld
+ Even our system is restarted or stop and start , it will start automatically
+Command:- ps -ef | grep mysql
+To check the processes
+Command:- netstat -lntp
+ It will show the port (mysqld default port number:3306)
+Upto now we have installed successfully mysql server within the ec2 server. Now we need to login for using mysql 
+The default mysql admin username is root and we need to set the password by using the below command
+Command:- mysql_secure_installation --set-root-pass ExpenseApp@1
+ Here we are setting password as ExpenseApp@1
+Now we need to connect to mysql server databases, tables for that we need to use 
+Command: mysql
+ So we can enter into mysql cmd , now we can use mysql commands only 
+Command:- show databases;
+Command:- show tables;
+Command:- select * from <table_name>;
+
+Application Tier: Here I am using nodejs as backend
+1.	Need to create Ec2 server for backend and name it as backend as of now . As we are calling it is backend server we need to install backend  programming language also within the server then only we can call it as backend server.
+2.	We need to take root access as we are installing   sudo su –
+
+Command:-  dnf module disable nodejs -y 
+ First we need to disable the default nodejs version 
+Command:- dnf module enable nodejs:20 -y
+ We need to contact with developers for which we need to install the version
+Command:- dnf install nodejs -y
+ Here we installing the nodejs as backend server
+Command:- useradd expense
+ Here we need to add system user or non human user or service user or service account. 
+Note: Because if we check in database tier 
+ps -ef | grep mysql
+it shows username as mysql , here mysql is non human or system user or  service accounts. Using systemuser we will get security because , if it is human user it has passwords, if the human user left the company , the other users may change his password and they will access. So we create a non human user or system  user so for these users we did not generate any password.
+Non-human user – No Password
+Human user – Has Password
+So here application will run by the system user
+Command:- mkdir /app
+ Here we are creating an app folder to place the code
+Command:- curl -o /tmp/backend.zip https://expense-joindevops.s3.us-east-1.amazonaws.com/expense-backend-v2.zip
+ Here we are downloading the code in /tmp folder
+Command:- cd /app
+ Navigate to the app folder 
+Command:- unzip /tmp/backend.zip
+ Unzip it .
+Command:- npm install 
+ Used to install the packages and dependencies for our code. As we are using nodejs we are using npm install , if it is other programming language we will give other commands. And for nodejs the dependencies are in package.json file . So here while executing npm install command , it expects package.json file is available and then we will get node_modules folder
+In nodejs application , the package.json is the build file
+For java application , pom.xml is the build file
+For Python application , requirements.txt is the build file
+For .Net application , .sln
+For go language , build.go . 
+Now we need to run the application , 
+Note: Here the code is our custom code or custom application , suppose if we install nginx in frontend server by using 
+dnf install nginx -y 
+It is the downloaded from internet so we use systemctl start nginx.
+Note: But now we are running our own application – so we need to create systemctl services for custom applications.
+Command syntax:- vim /etc/systemd/system/<preferred-name>.service
+Command:- vim /etc/systemd/system/backend.service 
+ we need to create a service file in /etc/system/system folder so that we can execute systemctl commands.
+Note: Developer will inform 
+	How to start the application or what is the file for loading , here in this case we have index.js
+ExecStart=/bin/node /app/index.js
+
+	He will provide dependencies of code by using package.json and 
+	DB configuration
+
+Environment=DB_HOST="<MYSQL-SERVER-IPADDRESS>"
+
+Here we need to give the mysql or database ip address (IPV4 or IPV6 based on server location)
+
+
+
+
+[Unit]
+Description = Backend Service
+
+[Service]
+User=expense
+Environment=DB_HOST="<MYSQL-SERVER-IPADDRESS>"
+ExecStart=/bin/node /app/index.js
+SyslogIdentifier=backend
+
+[Install]
+WantedBy=multi-user.target
+
+Place the above syntax with in the created service file and change the Ip address.
+Command:- systemctl daemon-reload
+Reload 
+Then we can start the application server
+Command:- systemctl start backend
+Command:- systemctl enable backend
+Now we can check the status for backend
+systemctl status backend 
+ps – ef | grep backend
+netstat -lntp
+Note: If Failed , it is because the the database has no schema and tables
+In backend server under /app/schema directory there are scripting files
+As there are no schemas and tables we need to create it , before creating it we need to make contact with db server
+It means establishing connection b/w application server and database server.So now here  database server is server and application server is client as we know client-server architecture.
+As we see in database tier we use command mysql for interacting database server and executing database commands.
+But now we are interacting from application server to database server so use need to use intermediate as client package
+Command:- dnf install mysql -y
+ Client package for connecting 
+Command:- mysql -h <MYSQL-SERVER-IPADDRESS> -uroot -pExpenseApp@1 < /app/schema/backend.sql
+Connecting and Loading schema by using the backend.sql file , here it is running the scripts using IP Address , username and password
+Note:-  If it is not connecting check firewall because between application server and database server there it a firewall , 
+In security group allow mysql port number : 3306
+Mysql default port number : 3306
+Now we can check the database tier and schema and tables we have transactions schema and tables.
+Now restart application server
+Command:- systemctl restart backend
+Now we can check the status
+systemctl status backend 
+netstat -lntp  
+node is running in 8080 port number
+Note:
+For checking application server is connected to database server we use command called
+Command syntax:- telnet <IP> <PORT-NUMBER>
+Ex: telnet 172.31.24.188 3306
+
+Frontend Tier: Here I am using nginx as web server.
+1.	Need to create Ec2 server for frontend and name it as frontend as of now . As we are calling it is frontend server we need to install nginx  webserver within the server then only we can call it as web server or frontend server.
+2.	We need to take root access as we are installing   sudo su –
+Command:- dnf install nginx -y
+Install nginx webserver 
+Command:- systemctl enable nginx
+Command:- systemctl start nginx
+Note:- Take Public Ip of frontend server and check in browser by http://<Ip address>
+If we are not getting default page in browser we need to allow http in firewall security group
+As nginx is http as port number 80
+After starting nginx server we can check in the browser 
+Command:- rm -rf /usr/share/nginx/html/*  
+Remove the default content and loading our content
+
+/usr/share/nginx/html/*    default directory for placing the html content
+/etc/nginx    nginx configuration 
+Command:- curl -o /tmp/frontend.zip https://expense-joindevops.s3.us-east-1.amazonaws.com/expense-frontend-v2.zip
+Download the frontend code
+Command:- cd /usr/share/nginx/html
+Navigate to the folder
+Command:- unzip /tmp/frontend.zip
+Unzip the code
+Command:- vim /etc/nginx/default.d/expense.conf 
+Here we are creating a config file called expense.conf in the /etc/nginx/default.d
+As /etc/nginx is the configuration file for nginx we can see the configurations of nginx in nginx.conf 
+Here without doing any changes in the main nginx.conf file we creating expense.conf file and placing some content.
+With in expense.conf file keep the below content and change the localhost to backend IP address number.
+ 
+
+
+
+
+
+
+proxy_http_version 1.1;
+
+location /api/ { proxy_pass http://localhost:8080/; }
+
+location /health {
+  stub_status on;
+  access_log off;
+}
+
+Note:- change the localhost to backend Ip
+
+Command:- systemctl restart nginx
+Note:- If not come the webpage add Custom TCP 8080 in the security group
+Command:- telnet <IP> <PORT>
+
+
+
+
+
+
